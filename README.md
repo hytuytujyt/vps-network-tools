@@ -25,9 +25,11 @@ HY2 端口：
 shownode
 ```
 
-`shownode` 按当前服务端配置列出可以导出的 VLESS、HY2 出站片段。
+`shownode` 按当前服务端配置列出可以导出的 VLESS、HY2 出站片段，或直接在文件中查看
 
-节点信息在 `cat /etc/sing-box/node_output.txt`
+```sh
+cat /etc/sing-box/node_output.txt
+```
 
 ### 节点开关
 
