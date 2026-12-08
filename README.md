@@ -17,10 +17,9 @@ bash /tmp/install_reality.sh
 | ≥ 128 MB | `1) sing-box` | sing-box | sing-box |
 | 64 MB 这类小机器 | `2) 轻量内核` | Xray | 独立 Hysteria |
 
-### 轻量内核的限制
+## 选用轻量内核xray的注意事项
 
-- **HY2 只能用 Let's Encrypt**，而且必须是你自己在 Cloudflare 上有控制权的域名。Hysteria 自己走 ACME + Cloudflare DNS-01 申请证书，所以本机不需要 openssl，也不需要 acme.sh。
-- **xray** 内核与sing-box内核的reality vision流控存在兼容性问题，链式代理必须都采用同一种内核！
+**xray** 内核与sing-box内核的reality vision流控存在兼容性问题，所以链式代理的中转和落地机器必须都采用同一种内核，否则会连接失败
 
 ## 安装后
 
@@ -28,7 +27,11 @@ bash /tmp/install_reality.sh
 shownode
 ```
 
-`shownode` 按当前服务端配置列出可以导出的 VLESS、HY2 出站片段。轻量内核下它只打印安装时生成的 `node_output.txt`，不会重新读取服务端配置（Xray 和 Hysteria 的配置格式与 sing-box 不同）。
+轻量内核节点信息在总配置目录查看
+
+```sh
+cat /etc/sing-box/node_output.txt
+```
 
 ### 节点开关
 
