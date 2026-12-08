@@ -1,13 +1,12 @@
 # REALITY / HY2 一键安装
 
-sing-box 节点安装脚本，root 交互式执行，取消则不做任何修改。只提供 Reality 和 HY2 两种协议。
+root 交互式脚本，取消则不做任何修改。
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/hytuytujyt/vps-network-tools/main/install_reality.sh -o /tmp/install_reality.sh
 bash /tmp/install_reality.sh
 ```
 
-两次命令，没有别的步骤。以后改了脚本，在仓库页面 `Add file → Upload files` 覆盖，raw 地址不变，下次跑到的就是新版。
 
 ## 选择内核
 
@@ -18,45 +17,10 @@ bash /tmp/install_reality.sh
 | ≥ 128 MB | `1) sing-box` | sing-box | sing-box |
 | 64 MB 这类小机器 | `2) 轻量内核` | Xray | 独立 Hysteria |
 
-实测数据（2026-12，x86_64 Linux 最新版）：
-
-| 核心 | 二进制大小 |
-|---|---|
-| sing-box 1.14.8 | 93,010,960 字节（约 89 MB） |
-| Xray-core | 35,434,620 字节（约 34 MB） |
-| Hysteria 2 | 25,149,602 字节（约 24 MB） |
-
-内存不是"够不够跑"，而是"装的时候能不能把文件写进磁盘"。内存上限很小的容器里，写入产生的页缓存就算在限额内，89 MB 的文件写 64 MB 的池子会直接把进程甚至整个容器打 OOM。轻量内核的两个二进制都明显小得多。
-
 ### 轻量内核的限制
 
 - **HY2 只能用 Let's Encrypt**，而且必须是你自己在 Cloudflare 上有控制权的域名。Hysteria 自己走 ACME + Cloudflare DNS-01 申请证书，所以本机不需要 openssl，也不需要 acme.sh。
-- **多端口跳跃只能交给商家面板映射**。本机 nftables 转发这条路在轻量内核下没有实现。
-- **客户端配置完全不变**。VLESS/Reality 的 URI、HY2 的客户端 JSON 都是协议层的，服务端换成 Xray 或独立 Hysteria，手机上的 sing-box app 照原样导入即可。混淆两边都必须选 gecko（或都选 salamander），不能混用。
-- `shownode` 在轻量内核下只打印安装时的节点信息，不重新读取服务端配置。
-- 日志在 `/var/log/xray.log` 和 `/var/log/hysteria.log`（OpenRC 下）。systemd 主机用 `journalctl -u xray` / `journalctl -u hysteria`。
-- 从 sing-box 切到轻量内核（或反过来）时，脚本会停止上一次安装留下的、真正会抢端口的那个核心并从开机启动里移除。**只认 `/usr/local/bin/` 下由本脚本放置的二进制**，你自己装在别处的 xray/hysteria 不会被碰。
-- 轻量内核下重新运行只装 Reality，**不会**停掉已有的 HY2 节点（Xray 走 TCP、Hysteria 走 UDP，互不冲突）。反过来也一样。
-
-### 轻量内核下尚未实测的部分
-
-以下只有真机能回答，装完请自己确认：
-
-- Xray 与 Hysteria 在 64 MB 下常驻的 RSS。
-- Hysteria 的 QUIC 缓冲是否够用。脚本已把接收窗口压到较小的值，如果连接不稳可以再调。
-- sing-box app 与独立 Hysteria 的 gecko 是否互通（参数命名一致，但没跑过）。
-
-## 端口规则
-
-HY2 端口：
-
-- **本机 UDP 端口**：本机实际监听的唯一 UDP 端口。固定填443！
-- **对外 UDP 端口或跳跃范围**：手机连接的公网 UDP 端口，可以填单个端口（如 `443`）、范围（如 `30000-30005`）或逗号列表。
-- **跳跃处理方式**（仅填范围时询问）：
-  - `1` 本机 nftables：普通公网 VPS 选这个，脚本在本机建转发。
-  - `2` 外部 NAT 映射：商家面板已经把端口映射好，脚本不改网络规则。
-
-选轻量内核时**不询问跳跃处理方式**，只能是外部 NAT 映射：多端口范围请在商家面板上一个一个映射到本机监听的那个 UDP 端口。客户端配置里仍然会写入跳跃范围，手机端的 sing-box app 会自己轮换。
+- **xray** 内核与sing-box内核的reality vision流控存在兼容性问题，链式代理必须都采用同一种内核！
 
 ## 安装后
 
@@ -77,9 +41,9 @@ hy2 off     # 关闭 HY2（包括端口跳跃）
 hy2 on      # 恢复 HY2
 ```
 
-用 `vless status` 或 `hy2 status` 检查状态。按协议识别入站，不看 tag；不重启 sing-box，不换客户端配置。`off` 只拦外部访问，`on` 不改云安全组。
+用 `vless status` 或 `hy2 status` 检查状态。
 
-安装时自动添加命令。缺少 `CAP_NET_ADMIN` 时会提示并跳过。已装节点可运行 `sh /tmp/install_reality.sh --install-switches` 补装。开机会尝试恢复关闭状态；重启或防火墙重载后请用 `status` 检查。
+已装节点可运行 `sh /tmp/install_reality.sh --install-switches` 补装。重启或防火墙重载后请用 `status` 检查。
 
 ### 安装检查
 
