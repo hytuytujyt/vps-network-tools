@@ -10,8 +10,6 @@ bash /tmp/install_reality.sh
 
 ## 内核选择注意事项
 
-**xray** 与sing-box内核的reality vision流控存在兼容性问题，所以链式代理的中转和落地机器建议采用同一种内核
-
 | 机器内存 | 选哪个 | Reality 用什么 | HY2 用什么 |
 |---|---|---|---|
 | 64 MB 这类小机器 | `2) 轻量内核` | Xray | 独立 Hysteria |
