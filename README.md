@@ -12,7 +12,7 @@ bash /tmp/install_reality.sh
 
 | 机器内存 | 选哪个 | Reality 用什么 | HY2 用什么 |
 |---|---|---|---|
-| 64 MB 这类小机器 | `2) 轻量内核` | Xray | 独立 Hysteria |
+| 64 MB 这类小机器 | `轻量内核` | Xray | 独立 Hysteria |
 
 ## 安装后
 
