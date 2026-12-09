@@ -16,11 +16,23 @@ bash /tmp/install_reality.sh
 
 ## 安装后
 
+xray内核或sing-box内核安装的用户端节点信息都在
+
+```sh
+cat /etc/sing-box/node_output.txt
+```
+或直接输入
 ```sh
 shownode
 ```
+sing-box内核的本机节点信息位于
 
-轻量内核xray的本级节点信息
+```sh
+cat /etc/sing-box/config.json
+```
+
+
+轻量内核xray的本机节点信息位于
 
 ```sh
 cat /etc/sing-box/xray.json
