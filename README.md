@@ -20,10 +20,10 @@ bash /tmp/install_reality.sh
 shownode
 ```
 
-轻量内核节点信息在总配置目录查看
+轻量内核xray的本级节点信息
 
 ```sh
-cat /etc/sing-box/node_output.txt
+cat /etc/sing-box/xray.json
 ```
 
 ### 节点开关
