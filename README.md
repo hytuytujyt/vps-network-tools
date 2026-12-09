@@ -25,14 +25,14 @@ cat /etc/sing-box/node_output.txt
 ```sh
 shownode
 ```
-sing-box内核的本机节点信息位于
+sing-box内核的服务器端节点信息位于
 
 ```sh
 cat /etc/sing-box/config.json
 ```
 
 
-轻量内核xray的本机节点信息位于
+轻量内核xray的服务器端节点信息位于
 
 ```sh
 cat /etc/sing-box/xray.json
