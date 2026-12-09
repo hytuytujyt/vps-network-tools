@@ -16,7 +16,7 @@ bash /tmp/install_reality.sh
 
 ## 安装后
 
-无论选择 Xray 还是 sing-box 核心，最近一次安装生成的节点信息均可通过 cat /etc/sing-box/node_output.txt 查看
+ Xray 或 sing-box 核心最近一次安装生成的节点信息
 
 ```sh
 cat /etc/sing-box/node_output.txt
