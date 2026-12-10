@@ -1,3 +1,8 @@
+# Module: 70_wizard.sh — Installer lock, jq bootstrap, HUP detach/cleanup & interactive wizard
+# Reads: WIZARD_INPUT, INSTALL_LOG, INSTALL_DAEMONIZED, WORK_DIR, CORE_STAGE_DIR, LEAN_STAGE_DIR, CONFIG_ACCEPTED, OUTPUTS_PUBLISHING, LOW_MEMORY
+# Writes: MODE, CORE_IMPL, SERVER_IP, NODE_NAME, LISTEN_PORT, ACTUAL_LISTEN_PORT, REALITY_SERVER_NAME, HY2_*, ACME_EMAIL, CF_API_TOKEN
+# Provides: lock_installer, install_wizard_jq, cleanup_install_files, cleanup_installer, restart_detached, has_terminal, ask_*, check_*, hy2_confirmation, run_wizard
+
 lock_installer() {
   local lock_file=/run/install-reality.lock status=0
   if ! _cmd flock; then

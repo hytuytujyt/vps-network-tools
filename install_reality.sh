@@ -13,6 +13,11 @@
 # 卸载：--uninstall，加上 --purge-core / --purge-acme 可删除二进制文件和 acme.sh 状态
 # 安全的单元测试：INSTALLER_SOURCE_ONLY=1 source ./install_reality.sh
 
+# Module: 00_header.sh — Core helpers, validators, init_settings, downloads & lowmem streaming
+# Reads: MODE, CORE_IMPL, SERVER_IP, LISTEN_ADDR, CONFIG_DIR, HY2_*, MIN_CORE_VERSION, INSTALL_MEMORY_MB
+# Writes: normalized config defaults, HY2_INTERVALS_JSON, HY2_PORTS_JSON, HY2_PORT_COUNT, HY2_SINGLE_PORT, LOWMEM_*, CORE_STAGE_DIR
+# Provides: _info2/_ok2/_err2/_warn2/_cmd/fail/die, normalize_port, normalize_hy2_ports, validate_host, validate_install_mode, init_settings, install_packages, robust_download, core_version_ge, latest_core_version, required_core_version, read_core_version, core_asset_digest, lowmem_cgroup_guard, lowmem_guard_release, lowmem_reclaim, write_bounded, stream_core_asset, core_stage_root
+
 if [ -z "${BASH_VERSION:-}" ]; then
   printf '%s\\n' '请使用 bash 运行此脚本：bash install_reality.sh' >&2
   return 1 2>/dev/null || exit 1
@@ -335,6 +340,11 @@ core_stage_root() {
   die '未找到可确认的磁盘暂存目录；拒绝把核心二进制解压到内存盘。'
   return 1
 }
+
+# Module: 10_lean_core.sh — Lean cores (Xray/Hysteria), log policy & process ownership checks
+# Reads: MODE, CORE_IMPL, LOW_MEMORY, WORK_DIR, CONFIG_DIR, CONFIG_FILE, SERVER_IP, LISTEN_ADDR, LISTEN_PORT, ACTUAL_LISTEN_PORT, HY2_*, REALITY_SERVER_NAME, INSTALL_INIT, SKIP_SSH_SETUP
+# Writes: LEAN_*, PRIVATE_KEY, PUBLIC_KEY, SHORT_ID, REALITY_DEST_HOST, REALITY_DEST_PORT, HY2_PASSWORD, HY2_OBFS_PASSWORD, CLIENT_OUTBOUNDS, LOG_FILE_DISABLED, SERVICE_LOG_DISABLED, LOGROTATE_NEEDED, INSTALL_STARTED, CONFIG_ACCEPTED, BIN
+# Provides: lean_*, stage_lean_cores, canonical_path_for_policy, filesystem_type_for_path, configure_logging_policy, apply_singbox_log_policy, core_service_config, core_pid_matches, core_application_pid, core_service_definition_owned, core_owned_by_us, stop_conflicting_cores
 
 # ---------------------------------------------------------------------------
 # Lean cores: Xray for VLESS/Reality, standalone Hysteria for HY2.
@@ -1075,6 +1085,11 @@ lean_install_run() {
   _ok2 "安装完成：MODE=$MODE CORE_IMPL=lean. Read $cfg/node_output.txt"
 }
 
+# Module: 20_singbox_core.sh — sing-box binary staging, Reality target probing & credentials
+# Reads: BIN, CORE_STAGE_DIR, INSTALL_LIVE_BIN, REALITY_DEST, REALITY_DEST_CANDIDATES, REALITY_SERVER_NAME
+# Writes: BIN, CORE_STAGE_DIR, REALITY_DEST_HOST, REALITY_DEST_PORT, REALITY_SERVER_NAME, PRIVATE_KEY, PUBLIC_KEY, SHORT_ID
+# Provides: stage_singbox, install_staged_singbox, reality_dest_probe, select_reality_dest, generate_credentials
+
 stage_singbox() {
   local need arch version tarball binfile have stage_root
   _cmd sha256sum || install_packages coreutils || { die 'sha256sum is required to verify sing-box downloads'; return 1; }
@@ -1176,6 +1191,11 @@ generate_credentials() {
   UUID=$("$BIN" generate uuid) || return 1
   SHORT_ID=$("$BIN" generate rand 8 --hex) || return 1
 }
+
+# Module: 25_tls_acme.sh — TLS pair validation, acme.sh Cloudflare DNS-01 & HY2 certificates
+# Reads: BIN, WORK_DIR, CONFIG_DIR, HY2_CERT_MODE, HY2_SNI, ACME_EMAIL
+# Writes: HY2_CERT, HY2_KEY, HY2_PASSWORD, HY2_OBFS_PASSWORD, ACMESH_BIN, ACMESH_HOME, ACME_RELOAD_HOOK
+# Provides: cert_matches_sni, valid_tls_pair, install_acme_tools, install_cert_reload_hook, ensure_crond, install_le_renewal, prepare_le_tls, prepare_hy2_tls, generate_hy2_credentials
 
 cert_matches_sni() {
   # sing-box emits a self-signed leaf, which can never pass `openssl verify`;
@@ -1387,6 +1407,11 @@ generate_hy2_credentials() {
   [[ -n "$HY2_PASSWORD" && -n "$HY2_OBFS_PASSWORD" ]] || return 1
   prepare_hy2_tls
 }
+
+# Module: 30_config_service.sh — Node config merging/backups, service lifecycle & system rollback
+# Reads: MODE, WORK_DIR, BIN, CONFIG_DIR, CONFIG_FILE, LISTEN_ADDR, LISTEN_PORT, ACTUAL_LISTEN_PORT, HY2_*, REALITY_*, PRIVATE_KEY, PUBLIC_KEY, SHORT_ID, LOW_MEMORY, INSTALL_INIT, INSTALL_LIVE_BIN, LOG_FILE_DISABLED, SERVICE_LOG_DISABLED
+# Writes: NEW_INBOUNDS, CLIENT_OUTBOUNDS, CONFIG_BACKUP, CONFIG_COMMITTED, CONFIG_WAS_PRESENT, INSTALL_ACTIVE, INSTALL_SNAPSHOTTED, INSTALL_STARTED, INSTALL_PATHS, INSTALL_PATH_ORIGINAL, INSTALL_PREVIOUS_BIN, INSTALL_PREVIOUS_HOP, INSTALL_HOP_SNAPSHOT, HY2_RC_DEP
+# Provides: build_nodes, probe_hy2_support, validate_existing_config, merge_candidate, prune_config_backups, commit_candidate, backup_install_path, restore_install_*, install_service_file, snapshot_service*, change_service_state, enable_install_service, service_manager_is_running, core_service_binary, core_wait_stopped, service_is_running, restart_service, start_service, rollback_config, start_restored_service, rollback_install_system
 
 build_nodes() {
   local rin rout hin hout version
@@ -1880,6 +1905,11 @@ rollback_install_system() {
   return "$failed"
 }
 
+# Module: 35_firewall_logrotate.sh — ufw/firewalld rules, rollback & logrotate setup
+# Reads: MODE, ACTUAL_LISTEN_PORT, HY2_LISTEN_PORT, CONFIG_FILE, WORK_DIR, LOW_MEMORY
+# Writes: INSTALL_UFW_COMMENT, INSTALL_UFW_PORTS, INSTALL_FIREWALL_ZONE, INSTALL_FIREWALL_RUNTIME, INSTALL_FIREWALL_PERMANENT
+# Provides: ufw_*, add_ufw_port, add_firewalld_port, rollback_firewall, check_and_open_firewall, log_path_is_disk_backed, installer_logrotate_file_owned, setup_logrotate
+
 ufw_added_rules() {
   local report header line
   report=$(LC_ALL=C LANGUAGE=C ufw show added) || return 1
@@ -2118,6 +2148,11 @@ setup_logrotate() {
     ensure_crond
   fi
 }
+
+# Module: 40_outputs.sh — Client profile JSON/URI rendering, publication & shownode staging
+# Reads: MODE, CORE_IMPL, WORK_DIR, CONFIG_DIR, CONFIG_FILE, BIN, SERVER_IP, NODE_NAME, LISTEN_PORT, PUBLIC_KEY, SHORT_ID, REALITY_SERVER_NAME, CLIENT_OUTBOUNDS, HY2_*, SELF_CHECK
+# Writes: OUTPUTS_PUBLISHING (plus staged output files under WORK_DIR and CONFIG_DIR)
+# Provides: full_client_config, write_client_profiles, prepare_outputs, uri_escape, render_outbound_snippets, render_node_output, stage_output_publication, publish_outputs, rollback_outputs, stage_shownode, install_shownode
 
 full_client_config() {
   # $1 = selected outbound array, $2 = destination. Same mobile TUN/DNS/route
@@ -2544,6 +2579,11 @@ install_shownode() {
     install -m 700 "$WORK_DIR/shownode" /usr/local/bin/shownode
 }
 
+# Module: 45_diagnostics_check.sh — Diagnostics bundle, HY2 listener probe & protocol self-check
+# Reads: MODE, WORK_DIR, BIN, CONFIG_DIR, CONFIG_FILE, LISTEN_ADDR, ACTUAL_LISTEN_PORT, HY2_LISTEN_PORT, HY2_CERT_MODE, HY2_CERT, CLIENT_OUTBOUNDS, SERVICE_START_EPOCH
+# Writes: diagnostic report files under CONFIG_DIR/WORK_DIR
+# Provides: save_install_diagnostics, hy2_check_listener, probe_socks_ready, self_check_node, self_check
+
 save_install_diagnostics() {
   local stage="$1" report log_path file
   [[ -n "${WORK_DIR:-}" ]] || return 1
@@ -2679,6 +2719,11 @@ self_check() {
   node=$(jq -ce 'select(type=="array" and length==1) | .[0]' <<< "$CLIENT_OUTBOUNDS") || return 1
   self_check_node "$node"
 }
+
+# Module: 50_ssh_tools.sh — SSH pubkey/keypair helpers, closepwd, sshkey & shell aliases
+# Reads: SSH_DIR, SSH_KEY_REGENERATE, SSH_KEY_DELETE
+# Writes: SSH keys/authorized_keys under SSH_DIR, /usr/local/bin/closepwd, /usr/local/bin/sshkey, ~/.bashrc, ~/.profile
+# Provides: enable_pubkey_auth, setup_ssh_key, setup_alias
 
 enable_pubkey_auth() {
   local conf=/etc/ssh/sshd_config bk tmp effective
@@ -2830,6 +2875,11 @@ EOF
     done
   done
 }
+
+# Module: 55_hy2_hop.sh — HY2 local nftables port-hopping prepare, install & configure
+# Reads: MODE, WORK_DIR, SERVER_IP, CONFIG_FILE, HY2_PORT_HOPPING_MODE, HY2_HOPPING_INTERFACE, HY2_INTERVALS_JSON, HY2_LISTEN_PORT
+# Writes: HY2_HOP_ACTIVE, HY2_HOP_JSON, HY2_HOP_INIT, HY2_RC_DEP, INSTALL_HOP_SNAPSHOT
+# Provides: hy2_hop_prepare, hy2_hop_install, hy2_hop_configure
 
 # Local hopping uses nftables only; never changes host traffic queues.
 hy2_hop_prepare() {
@@ -3107,6 +3157,11 @@ hy2_hop_configure() {
   [[ "${HY2_HOP_ACTIVE:-0}" == 1 ]] || return 0
   /usr/local/sbin/hy2-hop configure "$HY2_LISTEN_PORT" "$HY2_HOP_JSON" "$CONFIG_FILE"
 }
+
+# Module: 60_node_switches.sh — Independent vless/hy2 nftables switches & boot restore hooks
+# Reads: CONFIG_FILE, INSTALL_DEPENDENCIES_PREPARED
+# Writes: /usr/local/bin/{vless,hy2}, /usr/local/libexec/vps-network-tools/node-switch*, systemd/OpenRC restore units
+# Provides: install_node_switches
 
 # Independent ingress switches; deliberately separate from the HY2 NAT table.
 install_node_switches() (
@@ -3435,6 +3490,11 @@ NODE_SWITCH_RC
   _ok2 'Node switches installed: vless on|off|status, hy2 on|off|status.'
 )
 
+# Module: 70_wizard.sh — Installer lock, jq bootstrap, HUP detach/cleanup & interactive wizard
+# Reads: WIZARD_INPUT, INSTALL_LOG, INSTALL_DAEMONIZED, WORK_DIR, CORE_STAGE_DIR, LEAN_STAGE_DIR, CONFIG_ACCEPTED, OUTPUTS_PUBLISHING, LOW_MEMORY
+# Writes: MODE, CORE_IMPL, SERVER_IP, NODE_NAME, LISTEN_PORT, ACTUAL_LISTEN_PORT, REALITY_SERVER_NAME, HY2_*, ACME_EMAIL, CF_API_TOKEN
+# Provides: lock_installer, install_wizard_jq, cleanup_install_files, cleanup_installer, restart_detached, has_terminal, ask_*, check_*, hy2_confirmation, run_wizard
+
 lock_installer() {
   local lock_file=/run/install-reality.lock status=0
   if ! _cmd flock; then
@@ -3732,6 +3792,11 @@ run_wizard() {
   export HY2_LISTEN_PORT HY2_SERVER_PORTS HY2_PORT_HOPPING_MODE HY2_HOP_INTERVAL HY2_OBFS HY2_SNI HY2_CERT_MODE ACME_EMAIL
 }
 
+# Module: 80_uninstall.sh — Ownership-verified uninstall flow & nftables table cleanup
+# Reads: CONFIG_DIR
+# Writes: removes owned services, binaries (with purge), acme/config state, firewall/nftables rules & aliases
+# Provides: uninstall_file_owned, uninstall_remove_owned, uninstall_remove_link, uninstall_nft_table, uninstall_all
+
 # Uninstall-only helpers; tests may source this block without running main.
 uninstall_file_owned() {
   local path="$1" text
@@ -4019,6 +4084,11 @@ uninstall_all() {
   _ok2 'Uninstall finished; review the kept-path warnings for manual cleanup.'
 }
 
+# Module: 90_memory_tx.sh — Cgroup memory detection, transaction init & low-memory core pausing
+# Reads: MODE, CORE_IMPL, INSTALL_MEMORY_MB, CONFIG_DIR, CONFIG_FILE, SKIP_SSH_SETUP, INSTALL_DEPENDENCIES_PREPARED
+# Writes: LOW_MEMORY, WORK_DIR, INSTALL_ACTIVE, INSTALL_PAUSED, INSTALL_INIT, INSTALL_LIVE_BIN, INSTALL_PATHS, INSTALL_PATH_ORIGINAL, INSTALL_DEPENDENCIES_PREPARED, BIN, CORE_STAGE_DIR, LEAN_STAGE_DIR
+# Provides: cgroup_memory_directories, detect_install_memory, check_bootstrap_memory, init_install_transaction, core_was_paused, check_lean_migration, pause_lowmem_cores, prepare_auxiliary_dependencies
+
 cgroup_memory_directories() {
   # Resolve this process in each visible memory-controller mount. Namespace
   # roots can hide ancestors; include every visible ancestor up to the mount.
@@ -4204,6 +4274,11 @@ prepare_auxiliary_dependencies() {
   INSTALL_DEPENDENCIES_PREPARED=1
   return 0
 }
+
+# Module: 99_main.sh — Installer entrypoint & INSTALLER_SOURCE_ONLY guard
+# Reads: INSTALLER_SOURCE_ONLY, INSTALL_DAEMONIZED, INSTALL_LOG, MODE, CORE_IMPL, LOW_MEMORY, SELF_CHECK, SKIP_SSH_SETUP, HY2_*, LISTEN_ADDR, WORK_DIR, CONFIG_DIR, CONFIG_FILE
+# Writes: CONFIG_DIR, CONFIG_FILE, INSTALL_LOG, INSTALL_INIT, INSTALL_PREVIOUS_HOP, ACTUAL_LISTEN_PORT, SERVICE_START_EPOCH, CONFIG_ACCEPTED, GOMEMLIMIT, GOGC
+# Provides: main
 
 main() {
   set -euo pipefail

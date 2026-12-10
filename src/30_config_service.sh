@@ -1,3 +1,8 @@
+# Module: 30_config_service.sh — Node config merging/backups, service lifecycle & system rollback
+# Reads: MODE, WORK_DIR, BIN, CONFIG_DIR, CONFIG_FILE, LISTEN_ADDR, LISTEN_PORT, ACTUAL_LISTEN_PORT, HY2_*, REALITY_*, PRIVATE_KEY, PUBLIC_KEY, SHORT_ID, LOW_MEMORY, INSTALL_INIT, INSTALL_LIVE_BIN, LOG_FILE_DISABLED, SERVICE_LOG_DISABLED
+# Writes: NEW_INBOUNDS, CLIENT_OUTBOUNDS, CONFIG_BACKUP, CONFIG_COMMITTED, CONFIG_WAS_PRESENT, INSTALL_ACTIVE, INSTALL_SNAPSHOTTED, INSTALL_STARTED, INSTALL_PATHS, INSTALL_PATH_ORIGINAL, INSTALL_PREVIOUS_BIN, INSTALL_PREVIOUS_HOP, INSTALL_HOP_SNAPSHOT, HY2_RC_DEP
+# Provides: build_nodes, probe_hy2_support, validate_existing_config, merge_candidate, prune_config_backups, commit_candidate, backup_install_path, restore_install_*, install_service_file, snapshot_service*, change_service_state, enable_install_service, service_manager_is_running, core_service_binary, core_wait_stopped, service_is_running, restart_service, start_service, rollback_config, start_restored_service, rollback_install_system
+
 build_nodes() {
   local rin rout hin hout version
   NEW_INBOUNDS='[]'; CLIENT_OUTBOUNDS='[]'

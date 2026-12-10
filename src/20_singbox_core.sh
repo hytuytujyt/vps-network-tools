@@ -1,3 +1,8 @@
+# Module: 20_singbox_core.sh — sing-box binary staging, Reality target probing & credentials
+# Reads: BIN, CORE_STAGE_DIR, INSTALL_LIVE_BIN, REALITY_DEST, REALITY_DEST_CANDIDATES, REALITY_SERVER_NAME
+# Writes: BIN, CORE_STAGE_DIR, REALITY_DEST_HOST, REALITY_DEST_PORT, REALITY_SERVER_NAME, PRIVATE_KEY, PUBLIC_KEY, SHORT_ID
+# Provides: stage_singbox, install_staged_singbox, reality_dest_probe, select_reality_dest, generate_credentials
+
 stage_singbox() {
   local need arch version tarball binfile have stage_root
   _cmd sha256sum || install_packages coreutils || { die 'sha256sum is required to verify sing-box downloads'; return 1; }

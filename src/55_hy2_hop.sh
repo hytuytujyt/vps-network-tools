@@ -1,3 +1,8 @@
+# Module: 55_hy2_hop.sh — HY2 local nftables port-hopping prepare, install & configure
+# Reads: MODE, WORK_DIR, SERVER_IP, CONFIG_FILE, HY2_PORT_HOPPING_MODE, HY2_HOPPING_INTERFACE, HY2_INTERVALS_JSON, HY2_LISTEN_PORT
+# Writes: HY2_HOP_ACTIVE, HY2_HOP_JSON, HY2_HOP_INIT, HY2_RC_DEP, INSTALL_HOP_SNAPSHOT
+# Provides: hy2_hop_prepare, hy2_hop_install, hy2_hop_configure
+
 # Local hopping uses nftables only; never changes host traffic queues.
 hy2_hop_prepare() {
   HY2_HOP_ACTIVE=0

@@ -1,3 +1,8 @@
+# Module: 40_outputs.sh — Client profile JSON/URI rendering, publication & shownode staging
+# Reads: MODE, CORE_IMPL, WORK_DIR, CONFIG_DIR, CONFIG_FILE, BIN, SERVER_IP, NODE_NAME, LISTEN_PORT, PUBLIC_KEY, SHORT_ID, REALITY_SERVER_NAME, CLIENT_OUTBOUNDS, HY2_*, SELF_CHECK
+# Writes: OUTPUTS_PUBLISHING (plus staged output files under WORK_DIR and CONFIG_DIR)
+# Provides: full_client_config, write_client_profiles, prepare_outputs, uri_escape, render_outbound_snippets, render_node_output, stage_output_publication, publish_outputs, rollback_outputs, stage_shownode, install_shownode
+
 full_client_config() {
   # $1 = selected outbound array, $2 = destination. Same mobile TUN/DNS/route
   # layout as the known working profile. PROXY selects this run's node.

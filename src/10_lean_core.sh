@@ -1,3 +1,8 @@
+# Module: 10_lean_core.sh — Lean cores (Xray/Hysteria), log policy & process ownership checks
+# Reads: MODE, CORE_IMPL, LOW_MEMORY, WORK_DIR, CONFIG_DIR, CONFIG_FILE, SERVER_IP, LISTEN_ADDR, LISTEN_PORT, ACTUAL_LISTEN_PORT, HY2_*, REALITY_SERVER_NAME, INSTALL_INIT, SKIP_SSH_SETUP
+# Writes: LEAN_*, PRIVATE_KEY, PUBLIC_KEY, SHORT_ID, REALITY_DEST_HOST, REALITY_DEST_PORT, HY2_PASSWORD, HY2_OBFS_PASSWORD, CLIENT_OUTBOUNDS, LOG_FILE_DISABLED, SERVICE_LOG_DISABLED, LOGROTATE_NEEDED, INSTALL_STARTED, CONFIG_ACCEPTED, BIN
+# Provides: lean_*, stage_lean_cores, canonical_path_for_policy, filesystem_type_for_path, configure_logging_policy, apply_singbox_log_policy, core_service_config, core_pid_matches, core_application_pid, core_service_definition_owned, core_owned_by_us, stop_conflicting_cores
+
 # ---------------------------------------------------------------------------
 # Lean cores: Xray for VLESS/Reality, standalone Hysteria for HY2.
 # Both are single static binaries far smaller than sing-box, which is what

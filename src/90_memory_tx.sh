@@ -1,3 +1,8 @@
+# Module: 90_memory_tx.sh — Cgroup memory detection, transaction init & low-memory core pausing
+# Reads: MODE, CORE_IMPL, INSTALL_MEMORY_MB, CONFIG_DIR, CONFIG_FILE, SKIP_SSH_SETUP, INSTALL_DEPENDENCIES_PREPARED
+# Writes: LOW_MEMORY, WORK_DIR, INSTALL_ACTIVE, INSTALL_PAUSED, INSTALL_INIT, INSTALL_LIVE_BIN, INSTALL_PATHS, INSTALL_PATH_ORIGINAL, INSTALL_DEPENDENCIES_PREPARED, BIN, CORE_STAGE_DIR, LEAN_STAGE_DIR
+# Provides: cgroup_memory_directories, detect_install_memory, check_bootstrap_memory, init_install_transaction, core_was_paused, check_lean_migration, pause_lowmem_cores, prepare_auxiliary_dependencies
+
 cgroup_memory_directories() {
   # Resolve this process in each visible memory-controller mount. Namespace
   # roots can hide ancestors; include every visible ancestor up to the mount.

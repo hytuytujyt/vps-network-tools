@@ -1,3 +1,8 @@
+# Module: 50_ssh_tools.sh — SSH pubkey/keypair helpers, closepwd, sshkey & shell aliases
+# Reads: SSH_DIR, SSH_KEY_REGENERATE, SSH_KEY_DELETE
+# Writes: SSH keys/authorized_keys under SSH_DIR, /usr/local/bin/closepwd, /usr/local/bin/sshkey, ~/.bashrc, ~/.profile
+# Provides: enable_pubkey_auth, setup_ssh_key, setup_alias
+
 enable_pubkey_auth() {
   local conf=/etc/ssh/sshd_config bk tmp effective
   [[ -s "$SSH_DIR/authorized_keys" ]] || { _warn2 'No authorized_keys; PubkeyAuthentication left unchanged.'; return 0; }

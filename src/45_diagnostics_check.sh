@@ -1,3 +1,8 @@
+# Module: 45_diagnostics_check.sh — Diagnostics bundle, HY2 listener probe & protocol self-check
+# Reads: MODE, WORK_DIR, BIN, CONFIG_DIR, CONFIG_FILE, LISTEN_ADDR, ACTUAL_LISTEN_PORT, HY2_LISTEN_PORT, HY2_CERT_MODE, HY2_CERT, CLIENT_OUTBOUNDS, SERVICE_START_EPOCH
+# Writes: diagnostic report files under CONFIG_DIR/WORK_DIR
+# Provides: save_install_diagnostics, hy2_check_listener, probe_socks_ready, self_check_node, self_check
+
 save_install_diagnostics() {
   local stage="$1" report log_path file
   [[ -n "${WORK_DIR:-}" ]] || return 1

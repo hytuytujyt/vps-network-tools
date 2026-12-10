@@ -1,3 +1,8 @@
+# Module: 60_node_switches.sh — Independent vless/hy2 nftables switches & boot restore hooks
+# Reads: CONFIG_FILE, INSTALL_DEPENDENCIES_PREPARED
+# Writes: /usr/local/bin/{vless,hy2}, /usr/local/libexec/vps-network-tools/node-switch*, systemd/OpenRC restore units
+# Provides: install_node_switches
+
 # Independent ingress switches; deliberately separate from the HY2 NAT table.
 install_node_switches() (
   set -e

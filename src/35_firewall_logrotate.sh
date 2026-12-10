@@ -1,3 +1,8 @@
+# Module: 35_firewall_logrotate.sh — ufw/firewalld rules, rollback & logrotate setup
+# Reads: MODE, ACTUAL_LISTEN_PORT, HY2_LISTEN_PORT, CONFIG_FILE, WORK_DIR, LOW_MEMORY
+# Writes: INSTALL_UFW_COMMENT, INSTALL_UFW_PORTS, INSTALL_FIREWALL_ZONE, INSTALL_FIREWALL_RUNTIME, INSTALL_FIREWALL_PERMANENT
+# Provides: ufw_*, add_ufw_port, add_firewalld_port, rollback_firewall, check_and_open_firewall, log_path_is_disk_backed, installer_logrotate_file_owned, setup_logrotate
+
 ufw_added_rules() {
   local report header line
   report=$(LC_ALL=C LANGUAGE=C ufw show added) || return 1

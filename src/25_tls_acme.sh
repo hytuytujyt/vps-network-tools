@@ -1,3 +1,8 @@
+# Module: 25_tls_acme.sh — TLS pair validation, acme.sh Cloudflare DNS-01 & HY2 certificates
+# Reads: BIN, WORK_DIR, CONFIG_DIR, HY2_CERT_MODE, HY2_SNI, ACME_EMAIL
+# Writes: HY2_CERT, HY2_KEY, HY2_PASSWORD, HY2_OBFS_PASSWORD, ACMESH_BIN, ACMESH_HOME, ACME_RELOAD_HOOK
+# Provides: cert_matches_sni, valid_tls_pair, install_acme_tools, install_cert_reload_hook, ensure_crond, install_le_renewal, prepare_le_tls, prepare_hy2_tls, generate_hy2_credentials
+
 cert_matches_sni() {
   # sing-box emits a self-signed leaf, which can never pass `openssl verify`;
   # match the requested name against SAN (preferred) or the subject CN instead.

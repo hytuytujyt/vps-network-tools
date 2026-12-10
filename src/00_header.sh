@@ -13,6 +13,11 @@
 # 卸载：--uninstall，加上 --purge-core / --purge-acme 可删除二进制文件和 acme.sh 状态
 # 安全的单元测试：INSTALLER_SOURCE_ONLY=1 source ./install_reality.sh
 
+# Module: 00_header.sh — Core helpers, validators, init_settings, downloads & lowmem streaming
+# Reads: MODE, CORE_IMPL, SERVER_IP, LISTEN_ADDR, CONFIG_DIR, HY2_*, MIN_CORE_VERSION, INSTALL_MEMORY_MB
+# Writes: normalized config defaults, HY2_INTERVALS_JSON, HY2_PORTS_JSON, HY2_PORT_COUNT, HY2_SINGLE_PORT, LOWMEM_*, CORE_STAGE_DIR
+# Provides: _info2/_ok2/_err2/_warn2/_cmd/fail/die, normalize_port, normalize_hy2_ports, validate_host, validate_install_mode, init_settings, install_packages, robust_download, core_version_ge, latest_core_version, required_core_version, read_core_version, core_asset_digest, lowmem_cgroup_guard, lowmem_guard_release, lowmem_reclaim, write_bounded, stream_core_asset, core_stage_root
+
 if [ -z "${BASH_VERSION:-}" ]; then
   printf '%s\\n' '请使用 bash 运行此脚本：bash install_reality.sh' >&2
   return 1 2>/dev/null || exit 1

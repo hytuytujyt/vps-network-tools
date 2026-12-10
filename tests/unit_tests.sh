@@ -1,10 +1,15 @@
 #!/usr/bin/env bash
+# shellcheck disable=SC2034
 set -euo pipefail
 
 ROOT_DIR=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
+TARGET_SCRIPT="${TARGET_SCRIPT:-$ROOT_DIR/install_reality.sh}"
 
-# shellcheck disable=SC1091
-INSTALLER_SOURCE_ONLY=1 source "$ROOT_DIR/install_reality.sh"
+# shellcheck disable=SC1090
+INSTALLER_SOURCE_ONLY=1 source "$TARGET_SCRIPT"
+
+TMP_TEST_DIR=$(mktemp -d)
+trap 'rm -rf -- "$TMP_TEST_DIR"' EXIT
 
 assert_eq() {
   local actual="$1" expected="$2" label="$3"
@@ -23,7 +28,7 @@ assert_fail() {
   fi
 }
 
-# normalize_port
+# 1. Port and host validators
 assert_eq "$(normalize_port 443)" "443" "port 443"
 assert_eq "$(normalize_port 00443)" "443" "leading zeroes stripped"
 assert_eq "$(normalize_port 65535)" "65535" "port max"
@@ -31,14 +36,12 @@ assert_fail "port 0" normalize_port 0
 assert_fail "port 65536" normalize_port 65536
 assert_fail "port non-numeric" normalize_port abc
 
-# normalize_hy2_ports
 normalize_hy2_ports "443,30000-30010,30005-30020"
 assert_eq "$HY2_PORTS_JSON" '["443:443","30000:30020"]' "hy2 intervals merged"
 assert_eq "$HY2_PORT_COUNT" "22" "hy2 port count"
 assert_eq "$HY2_SINGLE_PORT" "443" "hy2 single port"
 assert_fail "hy2 reversed range" normalize_hy2_ports "30020-30010"
 
-# validate_host & validate_install_mode
 validate_host "example.com" SERVER_IP
 validate_host "2001:db8::1" SERVER_IP
 assert_fail "bracketed ipv6 rejected" validate_host "[2001:db8::1]" SERVER_IP
@@ -46,9 +49,99 @@ validate_install_mode reality
 validate_install_mode hy2
 assert_fail "unknown mode rejected" validate_install_mode ss
 
-# core_version_ge
+# 2. Version comparison & required core version
 core_version_ge "1.14.0" "1.12.0"
 core_version_ge "1.12.0" "1.12.0"
 assert_fail "older version fails" core_version_ge "1.11.9" "1.12.0"
 
-printf 'All unit tests passed.\n'
+MODE=hy2 HY2_OBFS=gecko MIN_CORE_VERSION=1.12.0
+assert_eq "$(required_core_version)" "1.14.0" "gecko bumps required version to 1.14.0"
+MODE=reality MIN_CORE_VERSION=1.12.0
+assert_eq "$(required_core_version)" "1.12.0" "reality keeps 1.12.0"
+
+# 3. init_settings across singbox & lean modes
+(
+  MODE=reality CORE_IMPL=singbox SERVER_IP=198.51.100.10 ACTUAL_LISTEN_PORT=443 LISTEN_PORT=443
+  init_settings
+  assert_eq "$LISTEN_ADDR" "0.0.0.0" "default listen addr"
+  assert_eq "$MIN_CORE_VERSION" "1.12.0" "default min core version"
+)
+(
+  MODE=hy2 CORE_IMPL=lean HY2_CERT_MODE=self SERVER_IP=198.51.100.10 HY2_LISTEN_PORT=8443
+  assert_fail "lean hy2 rejects self-signed cert" init_settings
+)
+(
+  MODE=hy2 CORE_IMPL=lean HY2_CERT_MODE=le HY2_SNI=hy2.example.com ACME_EMAIL=ops@example.com
+  SERVER_IP=198.51.100.10 HY2_LISTEN_PORT=8443 HY2_SERVER_PORTS=8443,30000-30005
+  init_settings
+  assert_eq "$HY2_PORT_COUNT" "7" "lean hy2 settings normalized"
+)
+
+# 4. Low-memory detection (64MB VPS simulation)
+(
+  mem_kb=0
+  INSTALL_MEMORY_MB=64
+  detect_install_memory
+  assert_eq "$LOW_MEMORY" "1" "64MB sets LOW_MEMORY=1"
+  if (( mem_kb <= 0 || mem_kb > 65536 )); then
+    printf 'FAIL [64MB mem_kb]: expected <=65536, got %s\n' "$mem_kb" >&2
+    exit 1
+  fi
+)
+
+# 5. Path canonicalization & mount fs detection (exercises BusyBox fallback on Alpine)
+mkdir -p "$TMP_TEST_DIR/real_dir"
+ln -s "$TMP_TEST_DIR/real_dir" "$TMP_TEST_DIR/link_dir"
+canon=$(canonical_path_for_policy "$TMP_TEST_DIR/link_dir/nonexistent/file.log")
+expected_prefix=$(canonical_path_for_policy "$TMP_TEST_DIR/real_dir")
+assert_eq "$canon" "$expected_prefix/nonexistent/file.log" "canonical_path_for_policy resolves symlink parent"
+filesystem_type_for_path "$TMP_TEST_DIR" >/dev/null
+
+# 6. Config generation and merge_candidate in isolated temp dir
+(
+  cat > "$TMP_TEST_DIR/fake-sing-box" <<'STUB'
+#!/usr/bin/env bash
+exit 0
+STUB
+  chmod 755 "$TMP_TEST_DIR/fake-sing-box"
+
+  BIN="$TMP_TEST_DIR/fake-sing-box"
+  CONFIG_DIR="$TMP_TEST_DIR/cfg"
+  CONFIG_FILE="$CONFIG_DIR/config.json"
+  mkdir -p "$CONFIG_DIR"
+
+  cat > "$CONFIG_FILE" <<'EXISTING'
+{
+  "inbounds": [
+    {"type": "vless", "tag": "hytvless", "listen": "0.0.0.0", "listen_port": 1111},
+    {"type": "socks", "tag": "custom-keep", "listen": "127.0.0.1", "listen_port": 1080}
+  ],
+  "route": {
+    "rules": [
+      {"action": "sniff"},
+      {"outbound": "direct", "domain_suffix": ["example.org"]}
+    ]
+  }
+}
+EXISTING
+
+  MODE=reality CORE_IMPL=singbox SERVER_IP=198.51.100.10 LISTEN_ADDR=0.0.0.0
+  LISTEN_PORT=443 ACTUAL_LISTEN_PORT=443 UUID=11111111-1111-1111-1111-111111111111
+  REALITY_SERVER_NAME=addons.mozilla.org REALITY_DEST_HOST=addons.mozilla.org REALITY_DEST_PORT=443
+  PRIVATE_KEY=privkey PUBLIC_KEY=pubkey SHORT_ID=abcd1234
+  LOG_FILE_DISABLED=1
+
+  build_nodes
+  merge_candidate "$NEW_INBOUNDS" "$TMP_TEST_DIR/merged.json"
+
+  assert_eq "$(jq -r '[.inbounds[].tag] | join(",")' "$TMP_TEST_DIR/merged.json")" "custom-keep,hytvless" "preserves unrelated inbound and replaces hytvless"
+  assert_eq "$(jq -r '.inbounds[] | select(.tag=="hytvless") | .listen_port' "$TMP_TEST_DIR/merged.json")" "443" "updated hytvless listen_port"
+  assert_eq "$(jq -r '.log.disabled' "$TMP_TEST_DIR/merged.json")" "true" "low-memory log policy disables file logging"
+  assert_eq "$(jq -r '[.route.rules[] | select(.action=="reject" and .ip_is_private==true)] | length' "$TMP_TEST_DIR/merged.json")" "1" "private IP reject rule injected"
+)
+
+# 7. uri_escape & lean_arch
+assert_eq "$(uri_escape "node name+1")" "node%20name%2B1" "uri_escape"
+lean_arch >/dev/null || true
+
+printf 'All unit tests passed (%s).\n' "$(uname -s)"

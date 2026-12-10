@@ -1,3 +1,8 @@
+# Module: 80_uninstall.sh — Ownership-verified uninstall flow & nftables table cleanup
+# Reads: CONFIG_DIR
+# Writes: removes owned services, binaries (with purge), acme/config state, firewall/nftables rules & aliases
+# Provides: uninstall_file_owned, uninstall_remove_owned, uninstall_remove_link, uninstall_nft_table, uninstall_all
+
 # Uninstall-only helpers; tests may source this block without running main.
 uninstall_file_owned() {
   local path="$1" text
