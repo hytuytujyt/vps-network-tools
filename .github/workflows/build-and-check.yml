@@ -1,0 +1,53 @@
+name: Build and Check
+
+on:
+  push:
+    branches: [main, 'refactor/**']
+  pull_request:
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install shellcheck and jq
+        run: sudo apt-get update && sudo apt-get install -y shellcheck jq
+
+      - name: Build or check bundled install_reality.sh
+        run: |
+          chmod +x scripts/build.sh tests/unit_tests.sh
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            ./scripts/build.sh --check
+          else
+            ./scripts/build.sh --check || ./scripts/build.sh
+          fi
+
+      - name: Syntax check shell scripts
+        run: bash -n install_reality.sh src/*.sh tools/*.sh scripts/*.sh tests/*.sh
+
+      - name: Lint shell scripts with shellcheck
+        run: |
+          shellcheck scripts/build.sh tests/unit_tests.sh
+          shellcheck -S error install_reality.sh tools/*.sh
+
+      - name: Syntax check extracted Python tools
+        run: python3 -m py_compile tools/*.py
+
+      - name: Run unit tests
+        run: bash tests/unit_tests.sh
+
+      - name: Commit rebuilt install_reality.sh on main if changed
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          if ! git diff --quiet -- install_reality.sh; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add install_reality.sh
+            git commit -m "chore: rebuild install_reality.sh [skip ci]"
+            git push
+          fi

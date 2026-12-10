@@ -109,3 +109,20 @@ bash install_reality.sh --uninstall --purge-core --purge-acme
 - 默认最低核心版本为 **1.12.0**；HY2 需要支持 QUIC 的核心，选择 Gecko 时最低版本升为 **1.14.0**。
 - 每次重装前会备份服务端配置为 `config.json.bak.*`（含全部节点凭据，权限 600），只保留最近 3 份。
 - 云安全组需自行放行。
+
+## 目录结构与开发打包
+
+仓库根目录的 `install_reality.sh` 保留为可直接一键执行的单文件脚本，日常开发按职责拆分在以下目录：
+
+- `src/`：按功能拆分的安装脚本模块（按数字前缀顺序拼接）
+- `tools/`：独立拆出的 Python 与辅助脚本（如 `shownode.py`、`node-switch.py`、`hy2-hop.sh` 等）
+- `scripts/build.sh`：将 `src/` 与 `tools/` 打包生成 `install_reality.sh`（支持 `--check` 校验是否一致）
+- `tests/unit_tests.sh`：基于 `INSTALLER_SOURCE_ONLY=1` 的核心函数单元测试
+- `.github/workflows/build-and-check.yml`：每次推送到 `main` 时自动检查语法、运行单测，并在源码改动后自动重打 `install_reality.sh`
+
+本地修改 `src/` 或 `tools/` 后，可执行：
+
+```sh
+bash scripts/build.sh
+bash tests/unit_tests.sh
+```
