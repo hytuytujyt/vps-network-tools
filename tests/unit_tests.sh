@@ -142,6 +142,12 @@ EXISTING
 
 # 7. uri_escape & lean_arch
 assert_eq "$(uri_escape "node name+1")" "node%20name%2B1" "uri_escape"
-lean_arch >/dev/null || true
+if [[ "$(uname -m)" == x86_64 ]]; then
+  assert_eq "$(lean_arch xray)" "64" "lean_arch xray x86_64"
+  assert_eq "$(lean_arch hysteria)" "amd64" "lean_arch hysteria x86_64"
+else
+  lean_arch xray >/dev/null
+  lean_arch hysteria >/dev/null
+fi
 
 printf 'All unit tests passed (%s).\n' "$(uname -s)"
