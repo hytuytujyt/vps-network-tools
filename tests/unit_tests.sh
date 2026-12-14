@@ -150,4 +150,105 @@ else
   lean_arch hysteria >/dev/null
 fi
 
+# 8. Shared REALITY renderer: sing-box and lean client generation, not hand-built JSON.
+(
+  MODE=reality SERVER_IP=198.51.100.10 NODE_NAME='Regression "node"'
+  LISTEN_ADDR=0.0.0.0 LISTEN_PORT=443 ACTUAL_LISTEN_PORT=443
+  UUID=11111111-1111-1111-1111-111111111111
+  REALITY_SERVER_NAME=addons.mozilla.org REALITY_DEST_HOST=addons.mozilla.org REALITY_DEST_PORT=443
+  PRIVATE_KEY=server-private-marker PUBLIC_KEY=client-public-marker
+  CONFIG_DIR="$TMP_TEST_DIR/output-config"
+  mkdir -p "$CONFIG_DIR"
+
+  # Only validate that prepare_outputs passes readable JSON configs to the core.
+  # This stub does not claim to test protocol compatibility or real core checks.
+  BIN="$TMP_TEST_DIR/output-check"
+  cat > "$BIN" <<'STUB'
+#!/usr/bin/env bash
+set -euo pipefail
+[[ $# == 3 && "$1" == check && "$2" == -c ]]
+jq -e 'type == "object" and (.outbounds | type == "array")' "$3" >/dev/null
+STUB
+  chmod 755 "$BIN"
+
+  for CORE_IMPL in singbox lean; do
+    for SHORT_ID in 0012 1234 '' abcdef09; do
+      WORK_DIR="$TMP_TEST_DIR/output-$CORE_IMPL-${SHORT_ID:-empty}"
+      mkdir -p "$WORK_DIR"
+      if [[ "$CORE_IMPL" == singbox ]]; then
+        build_nodes
+      else
+        lean_client_configs "$WORK_DIR/lean-client"
+        assert_eq "$(jq -c . "$WORK_DIR/lean-client/client-outbounds.json")" "$CLIENT_OUTBOUNDS" "lean persisted selected outbounds"
+      fi
+      before=$(jq -c . <<< "$CLIENT_OUTBOUNDS")
+      output=$(render_node_output)
+      yaml=$(sed -n '/^- name: /,/^  network: tcp/p' <<< "$output")
+      expected=$(printf '%s\n' \
+        '- name: "Regression \"node\""' \
+        '  type: vless' \
+        '  server: "198.51.100.10"' \
+        '  port: 443' \
+        '  uuid: "11111111-1111-1111-1111-111111111111"' \
+        '  flow: xtls-rprx-vision' \
+        '  tls: true' \
+        '  servername: "addons.mozilla.org"' \
+        '  client-fingerprint: chrome' \
+        '  reality-opts:' \
+        '    public-key: "client-public-marker"' \
+        "    short-id: \"$SHORT_ID\"" \
+        '    support-x25519mlkem768: true' \
+        '  network: tcp')
+      assert_eq "$yaml" "$expected" "$CORE_IMPL REALITY YAML short-id=$SHORT_ID"
+      assert_eq "$(jq -c . <<< "$CLIENT_OUTBOUNDS")" "$before" "renderer leaves client JSON unchanged"
+      jq -e --arg sid "$SHORT_ID" '
+        .[0].tls.utls.fingerprint == "chrome" and
+        .[0].tls.reality.short_id == $sid and
+        (.[0].tls.reality.short_id | type == "string") and
+        ([.. | objects | has("support-x25519mlkem768")] | any | not)
+      ' <<< "$CLIENT_OUTBOUNDS" >/dev/null
+      prepare_outputs
+      assert_eq "$(< "$WORK_DIR/outputs/node_output.txt")" "$output" "$CORE_IMPL saved node output"
+      assert_eq "$(jq -c . "$WORK_DIR/outputs/client-outbounds.json")" "$before" "saved outbounds unchanged"
+      assert_eq "$(jq -c '[.outbounds[] | select(.type == "vless")]' "$WORK_DIR/outputs/client.json")" "$before" "full profile REALITY outbound unchanged"
+      assert_eq "$(jq -c . "$WORK_DIR/outputs/client-reality.json")" "$(jq -c . "$WORK_DIR/outputs/client.json")" "protocol profile unchanged"
+      if grep -q 'server-private-marker\|support-x25519mlkem768' "$WORK_DIR/outputs/"*.json; then
+        printf 'FAIL [client JSON]: private key or Mihomo-only field leaked\n' >&2
+        exit 1
+      fi
+    done
+  done
+
+  # The shared renderer must not attach REALITY YAML/options to HY2 outputs.
+  MODE=hy2 HY2_CERT_MODE=le HY2_SNI=hy2.example.com
+  HY2_LISTEN_PORT=8443 HY2_SERVER_PORTS=8443 HY2_PORTS_JSON='["8443:8443"]'
+  HY2_PORT_COUNT=1 HY2_SINGLE_PORT=8443 HY2_HOP_INTERVAL=30s
+  HY2_PASSWORD=hy2-password HY2_OBFS=none HY2_OBFS_PASSWORD=''
+  HY2_MASQUERADE_HTML=hello HY2_KEY=server-key-path LOW_MEMORY=0
+  HY2_CERT="$TMP_TEST_DIR/dummy-cert.pem"
+  printf '%s\n' 'dummy certificate; not used for a handshake' > "$HY2_CERT"
+  for CORE_IMPL in singbox lean; do
+    WORK_DIR="$TMP_TEST_DIR/output-hy2-$CORE_IMPL"
+    mkdir -p "$WORK_DIR"
+    if [[ "$CORE_IMPL" == singbox ]]; then
+      build_nodes
+    else
+      lean_client_configs "$WORK_DIR/lean-client"
+    fi
+    before=$(jq -c . <<< "$CLIENT_OUTBOUNDS")
+    output=$(render_node_output)
+    if grep -q 'reality-opts:\|support-x25519mlkem768\|Clash / Mihomo YAML' <<< "$output"; then
+      printf 'FAIL [HY2 output]: REALITY YAML leaked\n' >&2
+      exit 1
+    fi
+    grep -q 'HY2 (none): JSON is authoritative' <<< "$output"
+    prepare_outputs
+    assert_eq "$(< "$WORK_DIR/outputs/node_output.txt")" "$output" "$CORE_IMPL saved HY2 output"
+    assert_eq "$(jq -c . "$WORK_DIR/outputs/client-outbounds.json")" "$before" "$CORE_IMPL HY2 JSON unchanged"
+  done
+)
+
+# Run the real shownode subprocess/registry tests; Windows explicitly skips fcntl integration.
+python3 -I "$ROOT_DIR/tests/shownode_tests.py"
+
 printf 'All unit tests passed (%s).\n' "$(uname -s)"
