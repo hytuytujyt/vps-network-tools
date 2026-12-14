@@ -38,6 +38,36 @@ cat /etc/sing-box/config.json
 cat /etc/sing-box/xray.json
 ```
 
+### FlClash / Mihomo 的 REALITY 兼容性
+
+Clash.Meta / Mihomo / FlClash 的 REALITY YAML 显式输出以下字段（其余节点参数不变）：
+
+```yaml
+client-fingerprint: chrome
+reality-opts:
+  public-key: "原有公钥"
+  short-id: "00123456"
+  support-x25519mlkem768: true
+```
+
+某些新版 REALITY 服务端要求 ClientHello 支持 X25519MLKEM768，而 Mihomo 的相关选项默认关闭；客户端已更新也不代表自动启用，仍可能需要显式配置。参见 FlClash [#2877](https://github.com/concord-net/FlClash/issues/2877)、[#2903](https://github.com/concord-net/FlClash/issues/2903)。这是 **REALITY 握手**兼容性问题；`sniffing.routeOnly` 控制嗅探结果用于路由的方式，不能代替握手选项。该设置仅解决一种已知兼容性问题，不保证消除所有连接超时，也不应与其他后量子配置混用。
+
+安装器默认使用 `chrome` 指纹。动态 `shownode` 导出的已有自选指纹会保留；若不是 `chrome`，会提示检查该指纹在客户端中的 X25519MLKEM768 兼容性。`short-id` 始终作为带引号字符串输出，不能去掉前导零。这个字段仅用于 Mihomo YAML，不加入 Xray 或 sing-box JSON，也不会由普通 VLESS 分享 URI 自动携带。
+
+**已安装用户无需重装或修改服务端：**在客户端当前使用的 REALITY YAML 的 `reality-opts` 中添加 `support-x25519mlkem768: true`，保留原有 UUID、地址、端口、SNI、flow、公钥和 short-id，再重新加载配置。使用订阅或扩展脚本时，应在对应的持久化配置来源修改，避免下次更新覆盖。
+
+新安装会生成修复后的 `node_output.txt`。仓库更新不会自动刷新旧文件；轻量 Xray 和无 Python 环境的 `shownode` 只是读取该文件，因此直接运行旧 `shownode` 不会重新生成它。**不要只为刷新 YAML 重跑安装器**：重跑会轮换所选协议的凭据。
+
+sing-box 内核使用动态 Python `shownode` 时，可在下载并检查本修复版本的源码后，仅更新辅助脚本，再运行原来的 `shownode` 重新展示已验证节点（以下命令在源码目录执行，不运行安装器）：
+
+```sh
+# 仅适用于已安装动态 shownode 的 sing-box 环境；不是轻量 Xray 的静态打印命令。
+install -m 700 tools/shownode.py /usr/local/libexec/vps-network-tools/shownode.py
+shownode
+```
+
+这不会改服务端、已有客户端 JSON、注册表或旧 `node_output.txt`。如果提示缺少已验证的客户端设置，只能用原有客户端 JSON 经 `shownode --import INBOUND_TAG CLIENT_JSON [OUTBOUND_TAG]` 绑定正确入站后再导出；不要从服务端盲猜公网参数。
+
 ### 节点开关
 
 只在 sing-box 内核下可用。轻量内核没有 nftables 那套实现，`vless` / `hy2` 命令不会安装。

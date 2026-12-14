@@ -2209,7 +2209,7 @@ render_node_output() {
     printf '\nReality URI\n%s\n' "$link"
     printf '\nClash / Mihomo YAML 配置\n'
     # JSON quoted scalars are also valid YAML, including unusual node names.
-    jq -r --arg name "$NODE_NAME" '.[]|select(.tag=="reality-out")| "- name: \($name|tojson)\n  type: vless\n  server: \(.server|tojson)\n  port: \(.server_port)\n  uuid: \(.uuid|tojson)\n  flow: xtls-rprx-vision\n  tls: true\n  servername: \(.tls.server_name|tojson)\n  client-fingerprint: chrome\n  reality-opts:\n    public-key: \(.tls.reality.public_key|tojson)\n    short-id: \(.tls.reality.short_id|tojson)\n  network: tcp"' <<< "$CLIENT_OUTBOUNDS"
+    jq -r --arg name "$NODE_NAME" '.[]|select(.tag=="reality-out")| "- name: \($name|tojson)\n  type: vless\n  server: \(.server|tojson)\n  port: \(.server_port)\n  uuid: \(.uuid|tojson)\n  flow: xtls-rprx-vision\n  tls: true\n  servername: \(.tls.server_name|tojson)\n  client-fingerprint: chrome\n  reality-opts:\n    public-key: \(.tls.reality.public_key|tojson)\n    short-id: \(.tls.reality.short_id|tojson)\n    support-x25519mlkem768: true\n  network: tcp"' <<< "$CLIENT_OUTBOUNDS"
     # Values only, in outbound key order; boolean flags such as enabled are omitted.
     printf '\nReality 明文参数\n'
     jq -r '.[]|select(.tag=="reality-out")| .. | scalars | select(type!="boolean")' <<< "$CLIENT_OUTBOUNDS"
@@ -2438,6 +2438,48 @@ def legacy_matches(node, out):
                         for user in node.get('users', []) if user.get('password')))
     return False
 
+def reality_yaml(out):
+    tls = out.get('tls') or {}
+    reality = tls.get('reality') or {}
+    if tls.get('enabled') is not True or reality.get('enabled') is not True:
+        return None
+    # Only translate the direct TCP profile; keep other imported variants as JSON.
+    if (out.get('transport') or (out.get('multiplex') or {}).get('enabled')
+            or out.get('network') not in (None, 'tcp')):
+        warn('REALITY YAML skipped for unsupported transport settings; use the JSON output')
+        return None
+    short_id = reality.get('short_id', '')
+    if not isinstance(short_id, str):
+        warn('REALITY YAML requires a string short-id; use the original client settings')
+        return None
+    fingerprint = (tls.get('utls') or {}).get('fingerprint') or 'chrome'
+    if fingerprint != 'chrome':
+        warn('preserving custom REALITY client fingerprint; verify X25519MLKEM768 compatibility in your client')
+    lines = [
+        f'  - name: {json.dumps(out["tag"], ensure_ascii=False)}',
+        '    type: vless',
+        f'    server: {json.dumps(out["server"])}',
+        f'    port: {out["server_port"]}',
+        f'    uuid: {json.dumps(out["uuid"])}',
+    ]
+    if out.get('flow'):
+        lines.append(f'    flow: {json.dumps(out["flow"])}')
+    lines.append('    tls: true')
+    if tls.get('server_name'):
+        lines.append(f'    servername: {json.dumps(tls["server_name"])}')
+    if tls.get('alpn'):
+        lines.append('    alpn: ' + json.dumps(tls['alpn']))
+    lines.extend([
+        f'    client-fingerprint: {json.dumps(fingerprint)}',
+        '    reality-opts:',
+        f'      public-key: {json.dumps(reality["public_key"])}',
+        f'      short-id: {json.dumps(short_id)}',
+        '      support-x25519mlkem768: true',
+        '    network: tcp',
+    ])
+    return '\n'.join(lines)
+
+
 def hy2_seconds(value):
     # sing-box durations such as 30s, 5m or 1h become the plain seconds Mihomo expects.
     match = re.fullmatch(r'([0-9]+)([smh])', value or '')
@@ -2538,7 +2580,7 @@ def main(args):
         warn(f'{tag}: no verified client settings; use shownode --import to bind an existing client JSON file')
     used = set()
     names = collections.Counter(out['tag'] for _, out in exported)
-    hy2_nodes = []
+    yaml_nodes = []
     for tag, out in exported:
         name = out['tag']
         if names[name] != 1:
@@ -2548,11 +2590,12 @@ def main(args):
         out['tag'] = name
         used.add(name)
         print('\n'.join('    ' + line for line in json.dumps(out, indent=2, ensure_ascii=False).split('\n')) + ',')
-        if out['type'] == 'hysteria2':
-            hy2_nodes.append(out)
-    if hy2_nodes:
+        yaml = hy2_yaml(out) if out['type'] == 'hysteria2' else reality_yaml(out)
+        if yaml:
+            yaml_nodes.append(yaml)
+    if yaml_nodes:
         print('\nClash / Mihomo YAML 配置')
-        print('\n'.join(hy2_yaml(out) for out in hy2_nodes))
+        print('\n'.join(yaml_nodes))
 
 if __name__ == '__main__':
     os.umask(0o077)
