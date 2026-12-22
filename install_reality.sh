@@ -110,7 +110,7 @@ init_settings() {
   NODE_NAME="${NODE_NAME:-$MODE-$(hostname)}"
   REALITY_DEST="${REALITY_DEST:-}"
   REALITY_SERVER_NAME="${REALITY_SERVER_NAME:-}"
-  REALITY_DEST_CANDIDATES="${REALITY_DEST_CANDIDATES:-addons.mozilla.org:443 www.libreoffice.org:443 www.videolan.org:443 www.debian.org:443 www.postgresql.org:443}"
+  REALITY_DEST_CANDIDATES="${REALITY_DEST_CANDIDATES:-www.debian.org:443 www.postgresql.org:443 www.libreoffice.org:443}"
   if [[ "$MODE" != hy2 ]]; then
     ACTUAL_LISTEN_PORT=$(normalize_port "${ACTUAL_LISTEN_PORT:-}") || return 1
     LISTEN_PORT=$(normalize_port "${LISTEN_PORT:-}") || return 1
