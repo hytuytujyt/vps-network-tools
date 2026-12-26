@@ -737,6 +737,7 @@ lean_install_run() {
   setup_logrotate || _warn2 'logrotate 未配置，日志不会自动切割。'
   if [[ "${SKIP_SSH_SETUP:-0}" != 1 ]]; then
     setup_ssh_key || _warn2 '节点已安装，但 SSH 密钥辅助设置失败。'
+    enable_pubkey_auth || _warn2 'SSH 公钥登录未自动启用'
     setup_alias || _warn2 '节点已安装，但辅助命令设置失败。'
   fi
   _ok2 "安装完成：MODE=$MODE CORE_IMPL=lean. Read $cfg/node_output.txt"

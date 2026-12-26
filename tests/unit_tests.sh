@@ -248,6 +248,11 @@ STUB
   done
 )
 
+# Regression check: both sing-box and lean install paths call enable_pubkey_auth.
+grep -qE '^[[:space:]]*enable_pubkey_auth([[:space:]]|$)' "$ROOT_DIR/src/10_lean_core.sh"
+grep -qE '^[[:space:]]*enable_pubkey_auth([[:space:]]|$)' "$ROOT_DIR/src/99_main.sh"
+declare -f enable_pubkey_auth | grep -q 'sshd -T -C user=root -f'
+
 # Run the real shownode subprocess/registry tests; Windows explicitly skips fcntl integration.
 python3 -I "$ROOT_DIR/tests/shownode_tests.py"
 

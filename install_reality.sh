@@ -1080,6 +1080,7 @@ lean_install_run() {
   setup_logrotate || _warn2 'logrotate 未配置，日志不会自动切割。'
   if [[ "${SKIP_SSH_SETUP:-0}" != 1 ]]; then
     setup_ssh_key || _warn2 '节点已安装，但 SSH 密钥辅助设置失败。'
+    enable_pubkey_auth || _warn2 'SSH 公钥登录未自动启用'
     setup_alias || _warn2 '节点已安装，但辅助命令设置失败。'
   fi
   _ok2 "安装完成：MODE=$MODE CORE_IMPL=lean. Read $cfg/node_output.txt"
@@ -2771,15 +2772,15 @@ self_check() {
 enable_pubkey_auth() {
   local conf=/etc/ssh/sshd_config bk tmp effective
   [[ -s "$SSH_DIR/authorized_keys" ]] || { _warn2 'No authorized_keys; PubkeyAuthentication left unchanged.'; return 0; }
-  effective=$(sshd -T -f "$conf" 2>/dev/null | awk 'tolower($1)=="pubkeyauthentication" {print tolower($2); exit}') || true
+  effective=$(sshd -T -C user=root -f "$conf" 2>/dev/null | awk 'tolower($1)=="pubkeyauthentication" {print tolower($2); exit}') || true
   [[ "$effective" != yes ]] || return 0
-  [[ -f "$conf" && ! -L "$conf" ]] || return 1
+  [[ -f "$conf" && ! -L "$conf" ]] || { _warn2 'Missing or symlinked sshd_config; PubkeyAuthentication left unchanged.'; return 1; }
   bk="$conf.bak-$(date +%Y%m%d%H%M%S)"
   cp -p "$conf" "$bk" || return 1
   tmp=$(mktemp /etc/ssh/.pubkey.XXXXXX) || return 1
   { printf '%s\n' 'PubkeyAuthentication yes'; sed -E '/^[[:space:]]*PubkeyAuthentication[[:space:]]/d' "$conf"; } > "$tmp" || { rm -f "$tmp"; return 1; }
   cat "$tmp" > "$conf"; rm -f "$tmp"
-  if ! sshd -t -f "$conf" || [[ $(sshd -T -f "$conf" | awk 'tolower($1)=="pubkeyauthentication" {print tolower($2); exit}') != yes ]]; then
+  if ! sshd -t -f "$conf" || [[ $(sshd -T -C user=root -f "$conf" | awk 'tolower($1)=="pubkeyauthentication" {print tolower($2); exit}') != yes ]]; then
     cp -p "$bk" "$conf"; _warn2 'PubkeyAuthentication change failed; sshd_config restored.'; return 1
   fi
   local restarted=0
